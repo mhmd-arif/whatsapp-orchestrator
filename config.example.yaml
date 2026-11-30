@@ -22,6 +22,14 @@ worker:
   poll_ms: 500
   compact_interval_s: 3600
 
+whatsapp:
+  headless: true
+  # null = Chrome for Testing bawaan Puppeteer (diunduh otomatis saat npm install)
+  # Windows, mis.: "C:/Program Files/Google/Chrome/Application/chrome.exe"
+  # macOS, mis.: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+  executable_path: null
+  args: []
+
 accounts:
   - id: wa-main
     name: "Nomor Utama"

@@ -60,6 +60,7 @@ program
       authDir: data.paths.auth,
       qrDir: data.paths.qr,
       stateFile: data.paths.state,
+      browser: data.whatsapp,
       log,
     });
 
@@ -235,6 +236,7 @@ program
       authDir: data.paths.auth,
       qrDir: data.paths.qr,
       stateFile: data.paths.state,
+      browser: data.whatsapp,
       onlyIds: [accountId],
     });
     if (opts.reset) await wa.reset(accountId);

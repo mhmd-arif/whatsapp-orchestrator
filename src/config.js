@@ -30,6 +30,11 @@ export function defaultConfig() {
       poll_ms: 500,
       compact_interval_s: 3600,
     },
+    whatsapp: {
+      headless: true,
+      executable_path: null, // null = Chrome for Testing bawaan Puppeteer
+      args: [],
+    },
     accounts: [
       {
         id: 'wa-main',
@@ -138,6 +143,13 @@ function validateConfig(data) {
     if (!accIds.has(app.account)) {
       throw new Error(`config: app "${app.id}" menunjuk account "${app.account}" yang tidak ada`);
     }
+  }
+  const wa = data.whatsapp ?? {};
+  if (wa.executable_path != null && typeof wa.executable_path !== 'string') {
+    throw new Error('config: whatsapp.executable_path harus string atau null');
+  }
+  if (wa.args != null && !Array.isArray(wa.args)) {
+    throw new Error('config: whatsapp.args harus array');
   }
 }
 

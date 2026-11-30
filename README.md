@@ -125,6 +125,11 @@ worker:
   poll_ms: 500
   compact_interval_s: 3600
 
+whatsapp:
+  headless: true
+  executable_path: null    # null = Chrome for Testing bawaan Puppeteer
+  args: []
+
 accounts:                  # 1 akun = 1 linked device; siap multi-akun
   - id: wa-main
     name: "Nomor Utama"
@@ -179,6 +184,39 @@ Aplikasi **tidak perlu login WhatsApp lagi** — bridge lokal lama bisa dihapus.
 
 ```bash
 npm run smoke   # API + queue end-to-end tanpa sesi WhatsApp nyata (pakai dir sementara)
+```
+
+## Windows
+
+Berjalan di Windows 10/11 dengan Node.js LTS (>=18), tanpa perubahan kode:
+
+```powershell
+npm install
+node bin\wa-gw.js apps add threat-monitoring --group "120363...@g.us"
+node bin\wa-gw.js serve      # scan QR → PNG di data\qr\wa-main.png
+```
+
+- `npm install` pertama mengunduh **Chrome for Testing** untuk Windows (~150 MB) ke `%USERPROFILE%\.cache\puppeteer` — tidak perlu install Chrome terpisah.
+- QR paling nyaman discan lewat **Windows Terminal**; di `cmd.exe` tampilan blok bisa berantakan (PNG di `data\qr\` tetap valid).
+- Autostart: Task Scheduler → Program `node`, Arguments `C:\path\whatsapp-orchestrator\bin\wa-gw.js serve`, Start in: folder project. Alternatif: NSSM/WinSW.
+- `Ctrl+C` menghentikan proses dengan rapi (SIGINT didukung).
+- Bind `127.0.0.1` tidak memicu prompt firewall.
+
+### Chrome sistem vs Chrome for Testing
+
+Secara default orchestrator memakai **Chrome for Testing** bawaan Puppeteer — **bukan** Chrome yang terinstall di komputer. Untuk memakai Chrome sistem:
+
+```yaml
+whatsapp:
+  executable_path: "C:/Program Files/Google/Chrome/Application/chrome.exe"
+```
+
+Path umum di Windows: `C:/Program Files (x86)/Google/Chrome/Application/chrome.exe`. Di macOS: `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`.
+
+Saat `serve` berjalan, baris pertama log menunjukkan browser yang dipakai:
+
+```
+[wa] browser: Chrome for Testing (bawaan Puppeteer), headless=true
 ```
 
 ## Struktur

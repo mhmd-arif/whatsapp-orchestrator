@@ -44,19 +44,27 @@ export function filenameForMedia(m) {
 }
 
 export class WAManager {
-  constructor({ accounts, authDir, qrDir, stateFile, log = console.log, onlyIds = null }) {
+  constructor({ accounts, authDir, qrDir, stateFile, browser = {}, log = console.log, onlyIds = null }) {
     this.accounts = new Map(); // id -> { cfg, client, state, since }
     this.authDir = path.resolve(authDir);
     this.qrDir = path.resolve(qrDir);
     this.stateFile = path.resolve(stateFile);
     this.log = log;
     this.onlyIds = onlyIds; // kalau set, hanya akun ini yang dijalankan (untuk CLI qr)
+    this.browser = browser;
+    this.browserArgs = [
+      '--no-sandbox',
+      '--disable-setuid-sandbox',
+      '--disable-dev-shm-usage',
+      ...(Array.isArray(browser.args) ? browser.args : []),
+    ];
     for (const cfg of accounts) {
       this.accounts.set(cfg.id, { cfg, client: null, state: 'offline', since: Date.now() });
     }
   }
 
   start() {
+    this.log(`[wa] browser: ${this.browser.executable_path || 'Chrome for Testing (bawaan Puppeteer)'}, headless=${this.browser.headless !== false}`);
     for (const [id, entry] of this.accounts) {
       const enabled = entry.cfg.enabled !== false;
       const selected = this.onlyIds ? this.onlyIds.includes(id) : true;
@@ -72,8 +80,9 @@ export class WAManager {
     const client = new Client({
       authStrategy: new LocalAuth({ clientId: accId, dataPath: this.authDir }),
       puppeteer: {
-        headless: true,
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+        headless: this.browser.headless !== false,
+        args: this.browserArgs,
+        ...(this.browser.executable_path ? { executablePath: this.browser.executable_path } : {}),
       },
     });
 
