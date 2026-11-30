@@ -1,0 +1,16 @@
+node_modules/
+.wwebjs_auth/
+.wwebjs_cache/
+
+# Config asli berisi API key — jangan di-commit
+config.yaml
+
+# Data runtime (queue, state, QR) — jangan di-commit
+data/
+
+# Log
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store

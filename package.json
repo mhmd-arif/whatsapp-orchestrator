@@ -1,0 +1,26 @@
+{
+  "name": "whatsapp-orchestrator",
+  "version": "0.1.0",
+  "description": "WhatsApp Orchestrator — gateway terpusat untuk kirim teks + gambar ke grup WhatsApp dari banyak aplikasi via HTTP API",
+  "type": "module",
+  "bin": {
+    "wa-gw": "bin/wa-gw.js"
+  },
+  "scripts": {
+    "start": "node bin/wa-gw.js serve",
+    "dev": "node --watch bin/wa-gw.js serve",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "commander": "^15.1.0",
+    "express": "^5.3.0",
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0",
+    "whatsapp-web.js": "^1.34.8",
+    "yaml": "^2.9.1"
+  }
+}

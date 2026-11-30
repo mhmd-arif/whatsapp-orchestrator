@@ -1,0 +1,37 @@
+# Contoh config WhatsApp Orchestrator.
+# Salin ke config.yaml lalu isi API key asli:
+#   cp config.example.yaml config.yaml
+# config.yaml TIDAK di-commit (berisi API key).
+server:
+  host: 127.0.0.1          # bind localhost/private network
+  port: 3001
+  max_body_mb: 10
+
+paths:
+  auth: .wwebjs_auth       # sesi WhatsApp per akun
+  qr: data/qr              # QR PNG saat butuh scan
+  state: data/state.json   # status akun untuk CLI
+
+queue:
+  file: data/queue.jsonl
+  retention_days: 7
+  retry_max: 3
+  backoff_ms: [5000, 30000, 120000]
+
+worker:
+  poll_ms: 500
+  compact_interval_s: 3600
+
+accounts:
+  - id: wa-main
+    name: "Nomor Utama"
+    enabled: true
+    rate_limit: { max_per_minute: 20, delay_ms: 1500 }
+
+apps:
+  # Tambah lewat CLI: node bin/wa-gw.js apps add <id> --group "<gid@g.us>"
+  - id: contoh-app
+    api_key: "sk-GANTI-DENGAN-KEY-ASLI"
+    account: wa-main
+    default_group: "120363000000000000@g.us"
+    rate_limit: { max_per_minute: 10 }
