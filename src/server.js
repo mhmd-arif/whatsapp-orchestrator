@@ -1,8 +1,10 @@
 /**
  * API server (Express):
- *   POST /v1/messages        → kirim pesan (Bearer key) → 202 + message_id
- *   GET  /v1/messages/{id}   → status pesan
- *   GET  /health             → kesehatan + status akun
+ *   POST /v1/messages          → kirim pesan (Bearer key) → 202 + message_id
+ *   GET  /v1/messages/{id}     → status pesan
+ *   GET  /v1/groups            → daftar grup yang sudah diikuti
+ *   POST /v1/groups/resolve    → link invite → ID grup (opsional join)
+ *   GET  /health               → kesehatan + status akun
  */
 import express from 'express';
 import { findAppByKey } from './config.js';
@@ -10,7 +12,7 @@ import { cleanBase64, isBase64 } from './whatsapp.js';
 
 const PRIORITIES = ['low', 'normal', 'high'];
 
-export function buildApp({ config, queue, getAccountStates, getGroups }) {
+export function buildApp({ config, queue, getAccountStates, getGroups, resolveInvite }) {
   const cfgData = config.data;
   const app = express();
   app.disable('x-powered-by');
@@ -101,6 +103,22 @@ export function buildApp({ config, queue, getAccountStates, getGroups }) {
       res.json({ groups });
     } catch (err) {
       bad(res, 503, String(err?.message ?? err));
+    }
+  });
+
+  app.post('/v1/groups/resolve', auth, async (req, res) => {
+    if (!resolveInvite) return bad(res, 501, 'resolusi invite tidak tersedia di mode ini');
+    const { invite, join } = req.body ?? {};
+    if (typeof invite !== 'string' || !invite.trim()) {
+      return bad(res, 400, 'invite wajib diisi (URL chat.whatsapp.com atau kode)');
+    }
+    try {
+      const result = await resolveInvite(req.waApp.account, invite, { join: join === true });
+      res.json(result);
+    } catch (err) {
+      const message = String(err?.message ?? err);
+      const code = /belum ready|not ready/i.test(message) ? 503 : 400;
+      bad(res, code, message);
     }
   });
 

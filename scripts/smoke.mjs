@@ -150,6 +150,13 @@ try {
   r = await fetch(`${base}/v1/groups`, { headers: auth('sk-test-a') });
   check('GET /v1/groups tanpa sesi WA → 501', r.status === 501, `got ${r.status}`);
 
+  r = await fetch(`${base}/v1/groups/resolve`, {
+    method: 'POST',
+    headers: auth('sk-test-a'),
+    body: JSON.stringify({ invite: 'https://chat.whatsapp.com/AbCdEf123456' }),
+  });
+  check('POST /v1/groups/resolve tanpa sesi WA → 501', r.status === 501, `got ${r.status}`);
+
   r = await fetch(`${base}/v1/messages/${m1}`, { headers: auth('sk-test-a') });
   const s1 = await r.json();
   check('GET status → queued', r.status === 200 && s1.status === 'queued', `got ${r.status}`);
@@ -182,6 +189,20 @@ try {
   check('update status via append (last-wins)', after?.status === 'sent');
   const { kept, removed } = q.compact(7);
   check('compact berjalan', typeof kept === 'number' && kept >= 2, `kept=${kept} removed=${removed}`);
+
+  const { parseInviteCode, pickGroupId } = await import('../src/invite.js');
+  check('parse URL invite', parseInviteCode('https://chat.whatsapp.com/AbCdEf123456') === 'AbCdEf123456');
+  check('parse URL + query', parseInviteCode('https://chat.whatsapp.com/AbCdEf123456?mode=ac_c') === 'AbCdEf123456');
+  check('parse kode mentah', parseInviteCode('  AbCdEf123456  ') === 'AbCdEf123456');
+  let rejected = false;
+  try {
+    parseInviteCode('https://example.com/abc');
+  } catch {
+    rejected = true;
+  }
+  check('tolak URL non-WhatsApp', rejected);
+  check('pickGroupId dari Wid._serialized', pickGroupId({ id: { _serialized: '1203@g.us' } }) === '1203@g.us');
+  check('pickGroupId dari string', pickGroupId({ id: '1203@g.us' }) === '1203@g.us');
 } catch (err) {
   failed++;
   console.log(`  ✗ ${err.message}`);

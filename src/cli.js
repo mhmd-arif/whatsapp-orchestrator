@@ -20,6 +20,7 @@ import {
 } from './config.js';
 import { Queue } from './queue.js';
 import { WAManager } from './whatsapp.js';
+import { parseInviteCode } from './invite.js';
 
 const CONFIG_PATH = process.env.WA_GW_CONFIG || 'config.yaml';
 
@@ -39,6 +40,37 @@ function readStateFile(cfgPath) {
 function maskKey(key) {
   if (!key) return '-';
   return key.slice(0, 6) + '…' + key.slice(-4);
+}
+
+function localBase(server) {
+  const host = !server.host || server.host === '0.0.0.0' || server.host === '::' ? '127.0.0.1' : server.host;
+  return `http://${host}:${server.port}`;
+}
+
+async function isServerUp(base) {
+  try {
+    const res = await fetch(`${base}/health`, { signal: AbortSignal.timeout(1200) });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function waitForAccountReady(wa, accountId, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const state = wa.stateOf(accountId);
+    if (state === 'ready') return;
+    if (state === 'auth_failure') throw new Error('auth_failure — coba "wa-gw qr <account>"');
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`timeout menunggu akun "${accountId}" ready`);
+}
+
+function printResolved(result) {
+  console.log(`Nama grup : ${result.name ?? '(tidak diketahui)'}`);
+  console.log(`ID grup   : ${result.id ?? '-'}`);
+  if (result.joined) console.log('Status    : joined');
 }
 
 // ---------------------------------------------------------------------------
@@ -73,10 +105,13 @@ program
       }));
 
     const getGroups = wa ? (accountId) => wa.listGroups(accountId) : null;
+    const resolveInvite = wa
+      ? (accountId, invite, o) => wa.resolveInvite(accountId, invite, o)
+      : null;
 
     const { buildApp, startServer } = await import('./server.js');
     const { Worker } = await import('./worker.js');
-    const app = buildApp({ config: cfgPath, queue, getAccountStates, getGroups });
+    const app = buildApp({ config: cfgPath, queue, getAccountStates, getGroups, resolveInvite });
     const server = await startServer({ config: cfgPath, app });
 
     wa?.start();
@@ -214,6 +249,96 @@ program
     for (const a of cfgPath.data.accounts) {
       const st = state[a.id]?.state ?? 'offline';
       console.log(`${a.id}\tname="${a.name}"\tstate=${st}\tenabled=${a.enabled !== false}`);
+    }
+  });
+
+// ---------------------------------------------------------------------------
+// groups invite — link invite → group ID
+// ---------------------------------------------------------------------------
+const groupsCmd = program.command('groups').description('utilitas grup WhatsApp');
+
+groupsCmd
+  .command('invite <invite>')
+  .description('resolve ID grup dari link invite chat.whatsapp.com (default tanpa ikut grup)')
+  .option('--account <id>', 'akun WhatsApp yang dipakai')
+  .option('--join', 'ikutserta ke grup lalu kembalikan ID (ada efek samping)', false)
+  .option('--timeout <s>', 'batas waktu menunggu sesi ready bila server mati', '120')
+  .action(async (invite, opts) => {
+    let code;
+    try {
+      code = parseInviteCode(invite);
+    } catch (err) {
+      console.error(`Gagal: ${err.message}`);
+      process.exitCode = 1;
+      return;
+    }
+
+    const cfgPath = cfg();
+    const { data } = cfgPath;
+    const accountId = opts.account ?? data.accounts[0]?.id;
+    if (!findAccount(data, accountId)) {
+      return console.error(`account "${accountId}" tidak ada. Tersedia: ${data.accounts.map((a) => a.id).join(', ')}`);
+    }
+
+    const base = localBase(data.server);
+
+    // 1) Server jalan → pakai sesi WhatsApp yang sudah hidup (tanpa buka browser baru)
+    if (await isServerUp(base)) {
+      const appCfg = data.apps.find((a) => a.account === accountId);
+      if (!appCfg) {
+        return console.error(
+          `Server berjalan tetapi belum ada app untuk akun "${accountId}".\n` +
+            `Daftarkan dulu: wa-gw apps add <id> --account ${accountId}`
+        );
+      }
+      try {
+        const res = await fetch(`${base}/v1/groups/resolve`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${appCfg.api_key}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ invite: code, join: opts.join === true }),
+          signal: AbortSignal.timeout(30000),
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          console.error(`Gagal: ${payload.error ?? `HTTP ${res.status}`}`);
+          process.exitCode = 1;
+          return;
+        }
+        printResolved(payload);
+        return;
+      } catch (err) {
+        console.error(`Gagal menghubungi server: ${err.message}`);
+        process.exitCode = 1;
+        return;
+      }
+    }
+
+    // 2) Server mati → buka sesi langsung (QR muncul bila belum login)
+    console.log('Server tidak berjalan — memakai sesi WhatsApp langsung...');
+    const wa = new WAManager({
+      accounts: data.accounts,
+      authDir: data.paths.auth,
+      qrDir: data.paths.qr,
+      stateFile: data.paths.state,
+      browser: data.whatsapp,
+      onlyIds: [accountId],
+    });
+    wa.start();
+    try {
+      await waitForAccountReady(wa, accountId, Number(opts.timeout) * 1000);
+      const result = await wa.resolveInvite(accountId, code, { join: opts.join === true });
+      printResolved(result);
+    } catch (err) {
+      if (/profile.*in use|SingletonLock|ProcessSingleton|userDataDir/i.test(err.message)) {
+        console.error(
+          'Sesi sedang dipakai proses lain. Hentikan `wa-gw serve` dulu, atau gunakan server yang berjalan.'
+        );
+      } else {
+        console.error(`Gagal: ${err.message}`);
+      }
+      process.exitCode = 1;
+    } finally {
+      await wa.stop();
     }
   });
 

@@ -209,6 +209,21 @@ curl -s "$WHATSAPP_BRIDGE_URL/v1/groups" \
 
 Endpoint ini memakai sesi yang sama dengan worker (tidak perlu scan ulang). Kalau server masih versi lama, restart `wa-gw serve` sekali untuk mengaktifkannya.
 
+- **Punya link invite tapi belum tahu ID-nya?** Resolve dulu:
+
+```bash
+curl -s -X POST "$WHATSAPP_BRIDGE_URL/v1/groups/resolve" \
+  -H "Authorization: Bearer $WHATSAPP_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"invite": "https://chat.whatsapp.com/XXXXXXXX"}'
+```
+
+```json
+{ "id": "120363...@g.us", "name": "Threat Monitoring", "joined": false }
+```
+
+Defaultnya hanya membaca info invite (tidak ikut grup). Kirim `"join": true` bila ingin ikut grup dulu lalu mendapatkan ID — ada efek samping: akun menjadi anggota grup.
+
 ## 7. Status pesan
 
 ```bash

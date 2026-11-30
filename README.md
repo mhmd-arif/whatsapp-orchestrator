@@ -31,6 +31,9 @@ cp config.example.yaml config.yaml
 # 1. daftarkan aplikasi (generate API key)
 node bin/wa-gw.js apps add threads-monitor --account wa-main --group "120363...@g.us"
 
+# (opsional) dapatkan group ID dari link invite
+node bin/wa-gw.js groups invite "https://chat.whatsapp.com/XXXXXXXX"
+
 # 2. jalankan gateway — scan QR dengan HP (WhatsApp → Perangkat Tertaut)
 node bin/wa-gw.js serve
 
@@ -87,6 +90,28 @@ GET /v1/groups   (Bearer key)
 ```
 Memakai sesi WhatsApp yang sedang aktif; `503` kalau akun belum ready.
 
+### Resolve invite link → group ID
+```
+POST /v1/groups/resolve   (Bearer key)
+
+{ "invite": "https://chat.whatsapp.com/XXXXXXXX", "join": false }
+→ { "id": "120363...@g.us", "name": "Nama Grup", "joined": false }
+```
+- `join: false` (default) hanya membaca info invite — **tidak** ikut grup.
+- `join: true` = ikut grup dulu (efek samping: akun jadi anggota) lalu kembalikan ID; berguna bila info invite tidak memuat ID.
+- Input boleh URL lengkap (`chat.whatsapp.com/<kode>`, dengan/tanpa `https://` dan `?mode=...`) atau kode mentah.
+- `400` invite tidak valid, `503` akun belum ready.
+
+Dari CLI (kalau `serve` jalan, memakai sesi yang sudah hidup tanpa membuka browser baru):
+
+```bash
+node bin/wa-gw.js groups invite "https://chat.whatsapp.com/XXXXXXXX"
+# Nama grup : Threat Monitoring
+# ID grup   : 120363...@g.us
+```
+
+Kalau `serve` sedang mati, command ini membuka sesi langsung (QR bila perlu). Pakai `--join` untuk ikut grup.
+
 ## CLI (`node bin/wa-gw.js`)
 
 ```
@@ -98,6 +123,7 @@ wa-gw apps rm <id>             # hapus aplikasi
 wa-gw apps key <id>            # rotate API key
 wa-gw apps group <id> <gid>    # set default grup
 wa-gw accounts list            # daftar akun + status sesi
+wa-gw groups invite <link>     # resolve link invite → group ID (--join untuk ikut grup)
 wa-gw qr <account>             # logout + scan ulang QR (--no-reset untuk tidak hapus sesi)
 wa-gw status                   # antrian pending + status akun
 wa-gw stats                    # ringkasan terkirim/gagal (hari ini + per app)
@@ -226,9 +252,10 @@ bin/wa-gw.js         entry CLI
 src/config.js        config store (YAML load/save/validate)
 src/queue.js         antrian JSONL append-only + kompaksi + stats
 src/ratelimit.js     sliding window per akun/app
+src/invite.js        parse link invite chat.whatsapp.com → group ID
 src/whatsapp.js      manajer sesi whatsapp-web.js (multi-akun, QR, state)
 src/worker.js        drain antrian, retry backoff, throttle
-src/server.js        Express API (/v1/messages, /health)
+src/server.js        Express API (/v1/messages, /v1/groups, /health)
 src/cli.js           perintah CLI
 data/                queue.jsonl, state.json, qr/ (tidak di-commit)
 .wwebjs_auth/        sesi WhatsApp per akun (tidak di-commit)

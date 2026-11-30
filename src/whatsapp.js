@@ -8,11 +8,12 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import waPkg from 'whatsapp-web.js';
-
-const { Client, LocalAuth, MessageMedia } = waPkg;
 import qrcodeTerminal from 'qrcode-terminal';
 import QRCode from 'qrcode';
+import waPkg from 'whatsapp-web.js';
+import { parseInviteCode, pickGroupId } from './invite.js';
+
+const { Client, LocalAuth, MessageMedia } = waPkg;
 
 const MEDIA_EXT = {
   'image/jpeg': 'jpg',
@@ -229,6 +230,47 @@ export class WAManager {
       .filter((c) => c.isGroup)
       .map((c) => ({ id: c.id?._serialized ?? c.id?.user ?? null, name: c.name ?? null }))
       .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  }
+
+  /**
+   * Resolve link invite → ID grup (…@g.us).
+   * join=false (default): hanya baca info invite (tanpa ikut grup).
+   * join=true: ikut grup dulu (acceptInvite) lalu kembalikan ID.
+   */
+  async resolveInvite(accId, inviteInput, { join = false } = {}) {
+    const code = parseInviteCode(inviteInput);
+    const entry = this.accounts.get(accId);
+    if (!entry?.client || entry.state !== 'ready') {
+      throw new Error(`account "${accId}" belum ready (state: ${entry?.state ?? 'unknown'})`);
+    }
+
+    let info = null;
+    let infoError = null;
+    try {
+      info = await entry.client.getInviteInfo(code);
+    } catch (err) {
+      infoError = err;
+    }
+    const name = info?.subject ?? info?.groupMetadata?.subject ?? info?.group?.subject ?? null;
+
+    if (join) {
+      try {
+        const groupId = await entry.client.acceptInvite(code);
+        return { id: groupId, name, joined: true };
+      } catch (err) {
+        // Sudah jadi anggota: acceptInvite bisa gagal, tapi ID bisa diambil dari info.
+        const id = pickGroupId(info);
+        if (id) return { id, name, joined: true, already_member: true };
+        throw new Error(`gagal join: ${err.message}`);
+      }
+    }
+
+    const id = pickGroupId(info);
+    if (!id) {
+      if (infoError) throw new Error(`invite tidak valid: ${infoError.message}`);
+      throw new Error('ID grup tidak ada di info invite; coba dengan join:true / --join');
+    }
+    return { id, name, joined: false };
   }
 
   async stop() {
