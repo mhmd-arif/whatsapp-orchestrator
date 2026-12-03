@@ -28,11 +28,11 @@ npm install
 # 0. config.yaml dibuat otomatis saat pertama dijalankan; atau salin template:
 cp config.example.yaml config.yaml
 
-# 1. daftarkan aplikasi (generate API key)
-node bin/wa-gw.js apps add threads-monitor --account wa-main --group "120363...@g.us"
-
 # (opsional) dapatkan group ID dari link invite
 node bin/wa-gw.js groups invite "https://chat.whatsapp.com/XXXXXXXX"
+
+# 1. daftarkan aplikasi (generate API key)
+node bin/wa-gw.js apps add threads-monitor --account wa-main --group "120363...@g.us"
 
 # 2. jalankan gateway — scan QR dengan HP (WhatsApp → Perangkat Tertaut)
 node bin/wa-gw.js serve

@@ -205,15 +205,17 @@ export class WAManager {
       if (!isBase64(data)) throw new Error('media data bukan base64 yang valid');
       return new MessageMedia(m.mime, data, filenameForMedia(m));
     });
-    const caption = text && text.length ? text : undefined;
+    // Caption media pertama: pakai media[0].caption, fallback ke text.
+    const firstCaption =
+      (media.length && media[0].caption) || (text && text.length ? text : undefined);
     if (mediaObjs.length) {
       const [first, ...rest] = mediaObjs;
-      await entry.client.sendMessage(group, first, caption ? { caption } : undefined);
+      await entry.client.sendMessage(group, first, firstCaption ? { caption: firstCaption } : undefined);
       for (const m of rest) {
         await entry.client.sendMessage(group, m);
       }
-    } else if (caption) {
-      await entry.client.sendMessage(group, caption);
+    } else if (text && text.length) {
+      await entry.client.sendMessage(group, text);
     } else {
       throw new Error('tidak ada teks maupun media untuk dikirim');
     }
